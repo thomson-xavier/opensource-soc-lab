@@ -14,7 +14,7 @@ This document describes the design of the open-source SOC: its components, how t
 
 | Component | Role | Deployment |
 |---|---|---|
-| **Wazuh** (manager, indexer, dashboard) | Log collection, decoding, rule-based detection, alerting, dashboards | Single node / bare metal] |
+| **Wazuh** (manager, indexer, dashboard) | Log collection, decoding, rule-based detection, alerting, dashboards | Single node / bare metal |
 | **Shuffle** | SOAR: receives alerts and orchestrates the response workflow | Bare metal |
 | **TheHive** | Case management: alerts, cases, tasks, observables | Docker |
 | **Cortex** | Runs analyzers (enrichment) and responders (actions) on observables | Docker |
