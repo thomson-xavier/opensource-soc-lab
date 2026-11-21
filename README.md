@@ -157,6 +157,6 @@ A suggested improvement is a periodic **canary alert** that should travel Wazuh 
 │   ├── monitoring.md
 │   ├── playbooks/
 │   └── lessons-learned.md
-└── docker/            # example compose files with .env.example
+└── docker/           
 ```
 
