@@ -150,6 +150,7 @@ A suggested improvement is a periodic **canary alert** that should travel Wazuh 
 
 ```
 ├── README.md
+├── LICENCE
 ├── docs/
 │   ├── architecture.md
 │   ├── azure-log-ingestion.md
@@ -159,6 +160,3 @@ A suggested improvement is a periodic **canary alert** that should travel Wazuh 
 └── docker/            # example compose files with .env.example
 ```
 
-## License
-
-MIT
