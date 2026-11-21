@@ -1,0 +1,164 @@
+# Open-Source SOC: Reference Architecture
+
+A reference architecture for a small-to-mid-size Security Operations Center built entirely on open-source tools. It covers detection, case management, enrichment, automation, threat intelligence, cloud log ingestion, and monitoring of the stack itself.
+
+> **Note:** This repository documents the design and the decisions behind it. It is a generic reference architecture. It contains no data, configurations, or details from any employer.
+
+## Tech Stack
+
+| Layer | Tool | Role |
+|---|---|---|
+| SIEM / XDR | Wazuh | Log collection, detection rules, alerting, endpoint monitoring |
+| Case management | TheHive | Incident cases, tasks, observables, collaboration |
+| Enrichment | Cortex | Analyzers and responders (reputation lookups, sandboxing, etc.) |
+| Automation / SOAR | Shuffle | Workflow orchestration between all components |
+| Threat intelligence | MISP | IOC storage, feeds, sharing, correlation |
+| Cloud ingestion | Azure connector | Pulls Azure / Entra ID logs into Wazuh |
+| Deployment | Docker | TheHive, Cortex, and MISP run as containers |
+| Stack monitoring | Uptime Kuma | Availability checks and heartbeat monitoring |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Sources
+        EP[Endpoints / Servers<br/>Wazuh agents]
+        AZ[Azure / Entra ID logs]
+        NET[Network & other syslog sources]
+    end
+
+    AZ --> CON[Azure connector]
+    CON --> WM
+    EP --> WM
+    NET --> WM
+
+    subgraph Detection
+        WM[Wazuh Manager<br/>rules + decoders]
+        WI[(Wazuh Indexer)]
+        WD[Wazuh Dashboard]
+        WM --> WI --> WD
+    end
+
+    WM -- "alert (webhook / integration)" --> SH
+
+    subgraph Response
+        SH[Shuffle SOAR<br/>workflows]
+        TH[TheHive<br/>cases & observables]
+        CX[Cortex<br/>analyzers / responders]
+        MI[MISP<br/>threat intel]
+        SH -- create case/alert --> TH
+        SH -- IOC lookup --> MI
+        TH -- run analyzers --> CX
+        CX -- results --> TH
+        MI -- IOC match --> SH
+    end
+
+    TH --> ANALYST([SOC Analyst])
+    SH -- notify --> CH[Email / Chat channel]
+
+    subgraph Monitoring
+        UK[Uptime Kuma]
+    end
+    UK -. HTTP checks .-> WD
+    UK -. HTTP checks .-> TH
+    UK -. HTTP checks .-> CX
+    UK -. HTTP checks .-> MI
+    UK -. HTTP checks .-> SH
+    CON -. heartbeat push .-> UK
+```
+
+## Alert Lifecycle
+
+```mermaid
+sequenceDiagram
+    participant W as Wazuh
+    participant S as Shuffle
+    participant M as MISP
+    participant T as TheHive
+    participant C as Cortex
+    participant A as Analyst
+
+    W->>S: Alert above severity threshold
+    S->>S: Parse and extract observables (IP, hash, domain, user)
+    S->>M: Look up observables
+    M-->>S: Match / no match + context
+    S->>T: Create alert / case with observables and MISP context
+    T->>C: Run analyzers on observables
+    C-->>T: Reputation / enrichment reports
+    T->>A: Case ready for triage
+    A->>T: Investigate, update tasks, close with verdict
+```
+
+1. **Detect:** Wazuh evaluates logs against rules and decoders and fires an alert.
+2. **Orchestrate:** Shuffle receives the alert, extracts observables, and decides what to do.
+3. **Check intel:** Observables are checked against MISP for known indicators.
+4. **Open a case:** Shuffle creates a case in TheHive with the enriched context.
+5. **Enrich:** Cortex analyzers add reputation and analysis results to the observables.
+6. **Triage:** An analyst reviews the case, works through tasks, and closes it with a verdict.
+
+## Azure Log Ingestion
+
+The Azure connector brings cloud identity and activity logs into Wazuh so cloud events go through the same detection and response pipeline as endpoint events.
+
+Typical sources: Entra ID sign-in and audit logs, Azure Activity logs.
+
+Examples of detections this enables:
+- Repeated failed sign-ins followed by a success
+- Sign-ins from unusual locations or impossible travel
+- Privilege or role changes
+- New application consents or service principals
+
+*(Add details of how your connector works here: polling vs. streaming, auth method, schedule, and how failures are handled.)*
+
+## Deployment Notes
+
+- TheHive, Cortex, and MISP run as Docker containers, with Compose defining services, networks, and volumes.
+- Persistent data is kept on named volumes so containers can be rebuilt or upgraded without data loss.
+- Image versions are pinned rather than using `latest`, to avoid breaking compatibility between TheHive and Cortex.
+- Secrets are kept in `.env` files (not committed) or Docker secrets.
+- Cortex needs access to the Docker socket to run analyzers, so it should not be exposed publicly and access to it should be restricted.
+
+## Monitoring the SOC Itself
+
+Uptime Kuma checks that the SOC is alive:
+
+| Check | Type | Purpose |
+|---|---|---|
+| Wazuh Dashboard / API | HTTP(s) | Detection layer is reachable |
+| TheHive, Cortex, MISP, Shuffle | HTTP(s) + keyword | Services are up and responding properly |
+| Azure connector | Push / heartbeat | Alerts if log ingestion silently stops |
+| TLS certificates | Certificate expiry | Avoid outages from expired certs |
+
+A suggested improvement is a periodic **canary alert** that should travel Wazuh → Shuffle → TheHive, proving the whole pipeline works end to end.
+
+## Design Decisions and Trade-offs
+
+- **Open source over commercial:** no licensing cost and full control, at the price of more maintenance effort.
+- **Shuffle as the glue:** keeps integrations in one visible place instead of scattered scripts.
+- **Docker for the case/intel layer:** simple upgrades and reproducibility. A single host is a single point of failure.
+- **Separate monitoring:** Uptime Kuma ideally runs on a different host so a host failure does not silence the alerts.
+
+## Limitations and Future Improvements
+
+- Single-node deployment; no high availability
+- Add automated backups and tested restore procedures
+- Expand detection coverage and map rules to MITRE ATT&CK
+- Add more playbooks (phishing, malware, brute force, suspicious cloud sign-in)
+- Add automated tests for detection rules
+
+## Repository Roadmap
+
+```
+├── README.md
+├── docs/
+│   ├── architecture.md
+│   ├── azure-log-ingestion.md
+│   ├── monitoring.md
+│   ├── playbooks/
+│   └── lessons-learned.md
+└── docker/            # example compose files with .env.example
+```
+
+## License
+
+MIT
