@@ -1,0 +1,145 @@
+# Reference template: TheHive + Cortex + MISP
+# Validate with:  docker compose config
+# Verify image tags and settings against each project's official documentation.
+
+services:
+  # ------------------------------------------------------------
+  # TheHive / Cortex stack
+  # ------------------------------------------------------------
+  cassandra:
+    image: cassandra:${CASSANDRA_VERSION}
+    restart: unless-stopped
+    environment:
+      - CASSANDRA_CLUSTER_NAME=thehive
+      - MAX_HEAP_SIZE=${CASSANDRA_HEAP}
+      - HEAP_NEWSIZE=${CASSANDRA_NEW_HEAP}
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    networks:
+      - soc_internal
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTICSEARCH_VERSION}
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false      # LAB ONLY: enable security for real use
+      - ES_JAVA_OPTS=-Xms${ES_HEAP} -Xmx${ES_HEAP}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - soc_internal
+
+  cortex:
+    image: thehiveproject/cortex:${CORTEX_VERSION}
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+    environment:
+      - job_directory=/tmp/cortex-jobs
+      - docker_job_directory=/tmp/cortex-jobs
+      - CORTEX_SECRET=${CORTEX_SECRET}
+    volumes:
+      - ./cortex/application.conf:/etc/cortex/application.conf:ro
+      - /var/run/docker.sock:/var/run/docker.sock   # needed to run analyzers; powerful access
+      - cortex_jobs:/tmp/cortex-jobs
+    ports:
+      - "127.0.0.1:${CORTEX_PORT}:9001"
+    networks:
+      - soc_internal
+
+  thehive:
+    image: strangebee/thehive:${THEHIVE_VERSION}
+    restart: unless-stopped
+    depends_on:
+      - cassandra
+      - elasticsearch
+      - cortex
+    environment:
+      - THEHIVE_SECRET=${THEHIVE_SECRET}
+      - CORTEX_API_KEY=${CORTEX_API_KEY}
+    volumes:
+      - ./thehive/application.conf:/etc/thehive/application.conf:ro
+      - thehive_files:/opt/thp/thehive/files
+    ports:
+      - "127.0.0.1:${THEHIVE_PORT}:9000"
+    networks:
+      - soc_internal
+
+  # ------------------------------------------------------------
+  # MISP (structure follows the official MISP/misp-docker project)
+  # ------------------------------------------------------------
+  misp-db:
+    image: mariadb:${MARIADB_VERSION}
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MISP_DB_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MISP_DB_NAME}
+      - MYSQL_USER=${MISP_DB_USER}
+      - MYSQL_PASSWORD=${MISP_DB_PASSWORD}
+    volumes:
+      - misp_db:/var/lib/mysql
+    networks:
+      - soc_internal
+
+  misp-redis:
+    image: redis:${REDIS_VERSION}
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${MISP_REDIS_PASSWORD}"]
+    networks:
+      - soc_internal
+
+  misp-modules:
+    image: ghcr.io/misp/misp-docker/misp-modules:${MISP_TAG}
+    restart: unless-stopped
+    networks:
+      - soc_internal
+
+  misp-core:
+    image: ghcr.io/misp/misp-docker/misp-core:${MISP_TAG}
+    restart: unless-stopped
+    depends_on:
+      - misp-db
+      - misp-redis
+      - misp-modules
+    environment:
+      - BASE_URL=${MISP_BASE_URL}
+      - CRON_USER_ID=1
+      - MYSQL_HOST=misp-db
+      - MYSQL_DATABASE=${MISP_DB_NAME}
+      - MYSQL_USER=${MISP_DB_USER}
+      - MYSQL_PASSWORD=${MISP_DB_PASSWORD}
+      - REDIS_HOST=misp-redis
+      - REDIS_PASSWORD=${MISP_REDIS_PASSWORD}
+      - MISP_MODULES_FQDN=http://misp-modules
+      - ADMIN_EMAIL=${MISP_ADMIN_EMAIL}
+      - ADMIN_PASSWORD=${MISP_ADMIN_PASSWORD}
+      - ADMIN_KEY=${MISP_ADMIN_KEY}
+      - ADMIN_ORG=${MISP_ADMIN_ORG}
+      - ENCRYPTION_KEY=${MISP_ENCRYPTION_KEY}
+    volumes:
+      - misp_files:/var/www/MISP/app/files
+      - misp_config:/var/www/MISP/app/Config
+      - misp_logs:/var/www/MISP/app/tmp/logs
+    ports:
+      - "127.0.0.1:${MISP_HTTPS_PORT}:443"
+    networks:
+      - soc_internal
+
+networks:
+  soc_internal:
+    driver: bridge
+
+volumes:
+  cassandra_data:
+  elasticsearch_data:
+  thehive_files:
+  cortex_jobs:
+  misp_db:
+  misp_files:
+  misp_config:
+  misp_logs:
