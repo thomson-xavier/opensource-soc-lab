@@ -108,8 +108,6 @@ Examples of detections this enables:
 - Privilege or role changes
 - New application consents or service principals
 
-*(Add details of how your connector works here: polling vs. streaming, auth method, schedule, and how failures are handled.)*
-
 ## Deployment Notes
 
 - TheHive, Cortex, and MISP run as Docker containers, with Compose defining services, networks, and volumes.
