@@ -174,3 +174,24 @@ open-source-soc/
     
 ```
 
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Azure log ingestion](docs/azure-log-ingestion.md)
+- [Monitoring](docs/monitoring.md)
+- [Playbooks](docs/playbooks/README.md)
+- [Lessons learned](docs/lessons-learned.md)
+- [Docker deployment templates](docker/README.md)
+
+## Credits and Attribution
+
+The Docker-based deployment of this stack was based on the community project [BlackPerl-DFIR/SOC-OpenSource](https://github.com/BlackPerl-DFIR/SOC-OpenSource) and its accompanying [YouTube tutorial series](https://www.youtube.com/watch?v=t6PqjLIVgdA&list=PLy-SBx6KOB-efrrug9439Chopi5aFdWup). Credit for that original deployment belongs to its author.
+
+The files in `docker/` are independently written reference templates, not copies of the original project's files.
+
+Tools used: [Wazuh](https://wazuh.com), [TheHive and Cortex](https://strangebee.com), [Shuffle](https://shuffler.io), [MISP](https://www.misp-project.org), [Uptime Kuma](https://github.com/louislam/uptime-kuma). All belong to their respective projects.
+
+## License
+
+MIT (applies to the original documentation and templates in this repository only, not to third-party software or the projects credited above)
+
