@@ -149,14 +149,28 @@ A suggested improvement is a periodic **canary alert** that should travel Wazuh 
 ## Repository Roadmap
 
 ```
+open-source-soc/
 ├── README.md
-├── LICENCE
+├── LICENSE
+├── .gitignore
 ├── docs/
 │   ├── architecture.md
 │   ├── azure-log-ingestion.md
 │   ├── monitoring.md
-│   ├── playbooks/
-│   └── lessons-learned.md
-└── docker/           
+│   ├── lessons-learned.md
+│   └── playbooks/
+│       ├── README.md
+│       ├── brute-force.md
+│       ├── phishing.md
+│       └── suspicious-azure-signin.md
+└── docker/
+    ├── README.md
+    ├── docker-compose.yml
+    ├── .env.example
+    ├── cortex/
+    │   └── application.conf
+    └── thehive/
+        └── application.conf
+    
 ```
 
