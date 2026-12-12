@@ -1,0 +1,17 @@
+# Secrets and local environment files
+.env
+*.env
+!.env.example
+*.key
+*.pem
+credentials*
+
+# Local data and backups
+data/
+backups/
+*.sql
+*.dump
+
+# OS / editor files
+.DS_Store
+*.swp
