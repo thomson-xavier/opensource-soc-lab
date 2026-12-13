@@ -22,7 +22,26 @@ The Wazuh Azure module can collect from three kinds of source. Each is configure
 | **Microsoft Graph** | Calls Graph endpoints such as `auditLogs/directoryAudits` | Entra ID audit and sign-in style identity events |
 | **Azure Storage** | Reads log blobs from a storage account container | Logs exported from Azure Monitor diagnostic settings |
 
-**Methods used in this deployment:**
+### 2.1 Additional Entra ID Log Sources (recommended extension)
+
+Sign-in and audit logs alone leave gaps. Applications and tokens can be abused without any interactive user sign-in, and those events appear in other Entra ID log categories. Microsoft Entra diagnostic settings can route the following categories to a Log Analytics workspace, a storage account, or an Event Hub:
+
+| Log category | What it shows | Why it matters |
+|---|---|---|
+| `ServicePrincipalSignInLogs` | Sign-ins by applications and service principals using secrets or certificates | Malicious or compromised app credentials |
+| `ManagedIdentitySignInLogs` | Sign-ins by managed identities | Unusual use of Azure-managed identities |
+| `NonInteractiveUserSignInLogs` | Sign-ins on behalf of a user by a client app, using a token | Token reuse and background access |
+| `MicrosoftGraphActivityLogs` | HTTP requests made to the Microsoft Graph API in the tenant | Token theft and malicious app activity, such as mass mailbox or directory access |
+
+With the Wazuh Azure module, these can be collected through the **Log Analytics** or **Storage** method once the diagnostic setting routes them there. They are not covered by the Graph request used for directory audit logs, so check the module documentation for which sources each method supports.
+
+Points to plan for:
+- **Volume and cost:** Graph activity logs can be very large, so estimate ingestion and storage before enabling them, and set a retention policy on the Wazuh indexer from the start.
+- **Licensing and availability:** Microsoft documents some of these categories as preview or as requiring specific Entra ID licensing, so check the current Microsoft documentation.
+- **Parsing:** custom decoders and rules are needed to extract the app ID, service principal, source IP, and requested API path.
+- **Correlation:** route Graph activity logs together with sign-in logs where possible, so a token request can be matched to the later API activity.
+
+**Status:** documented as a recommended extension to the base design, not as part of the original deployment.
 
 ## 3. Architecture
 
@@ -121,6 +140,10 @@ The module can be run manually with a `--reparse` option to fetch and process ol
 | Privileged role assigned to a user | Possible privilege escalation | T1098 Account Manipulation |
 | New application consent or service principal | Possible persistence or OAuth abuse | T1098 |
 | MFA disabled or modified for a user (planned) | Weakened account protection | T1556 Modify Authentication Process |
+| Service principal sign-in from a new IP or location (recommended) | Possible stolen app credential | T1078.004 Cloud Accounts |
+| New credential added to an app, followed by a sign-in with it (recommended) | Possible persistence through app credentials | T1098.001 Additional Cloud Credentials |
+| High-volume Graph API calls enumerating users, groups, or mailboxes from one app or token (recommended) | Possible reconnaissance or data collection | T1087.004 Cloud Account Discovery, T1114 Email Collection |
+| Graph activity from an IP different from the one that signed in for the same token (recommended) | Possible token theft | T1528 Steal Application Access Token |
 
 
 ## 9. Alert Handling
@@ -158,7 +181,8 @@ The main risk with log collection is **silent failure**: if collection stops, no
 
 ## 13. Future Improvements
 
-- Add more sources (Defender alerts, Key Vault, additional diagnostic logs)
+- Implement the additional Entra ID sources in section 2.1 (service principal sign-ins, managed identity sign-ins, Graph activity logs)
+- Add more sources (Defender alerts, Key Vault)
 - Add user and IP enrichment such as geolocation
 - Add approval-based automated responses (disable user, revoke sessions)
 - Add automated tests for custom decoders and rules

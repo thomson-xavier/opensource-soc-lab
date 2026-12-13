@@ -1,6 +1,6 @@
 # Open-Source SOC: Reference Architecture
 
-A reference architecture for a small-to-mid-size Security Operations Center built entirely on open-source tools. It covers detection, case management, enrichment, automation, threat intelligence, cloud log ingestion, and monitoring of the stack itself.
+A reference architecture for a small-to-mid-size Security Operations Center built from open-source and freely available tools. See the [TheHive version and licensing](#thehive-version-and-licensing) note below. It covers detection, case management, enrichment, automation, threat intelligence, cloud log ingestion, and monitoring of the stack itself.
 
 > **Note:** This repository documents the design and the decisions behind it. It is a generic reference architecture. It contains no data, configurations, or details from any employer.
 
@@ -98,9 +98,11 @@ sequenceDiagram
 
 ## Azure Log Ingestion
 
-The Azure connector brings cloud identity and activity logs into Wazuh so cloud events go through the same detection and response pipeline as endpoint events.
+Azure and Entra ID logs are brought into Wazuh so cloud events go through the same detection and response pipeline as endpoint events.
 
-Typical sources: Entra ID sign-in and audit logs, Azure Activity logs.
+Core sources: Entra ID sign-in and audit logs, Azure Activity logs.
+
+Recommended extension: service principal sign-ins, managed identity sign-ins, and Microsoft Graph activity logs. These help detect token theft and malicious app activity that sign-in and audit logs alone can miss. See [section 2.1 of the Azure doc](docs/azure-log-ingestion.md).
 
 Examples of detections this enables:
 - Repeated failed sign-ins followed by a success
@@ -108,13 +110,26 @@ Examples of detections this enables:
 - Privilege or role changes
 - New application consents or service principals
 
+Details on collection methods, authentication, and failure handling are in [docs/azure-log-ingestion.md](docs/azure-log-ingestion.md).
+
 ## Deployment Notes
 
 - TheHive, Cortex, and MISP run as Docker containers, with Compose defining services, networks, and volumes.
 - Persistent data is kept on named volumes so containers can be rebuilt or upgraded without data loss.
-- Image versions are pinned rather than using `latest`, to avoid breaking compatibility between TheHive and Cortex.
+- Image versions should be pinned rather than using `latest`, to avoid breaking compatibility between TheHive and Cortex. The MISP tag in the template is a placeholder to be replaced with a specific release.
 - Secrets are kept in `.env` files (not committed) or Docker secrets.
 - Cortex needs access to the Docker socket to run analyzers, so it should not be exposed publicly and access to it should be restricted.
+
+## TheHive Version and Licensing
+
+The Docker templates in `docker/` use **TheHive 5.x** from StrangeBee. Unlike TheHive 4, which was open source, TheHive 5 is distributed under StrangeBee's license plans, so this stack is not 100% open source.
+
+- **Community license:** free, but it must be requested on the StrangeBee license portal. StrangeBee describes it as a scaled-down edition for individual, non-production use such as learning, research, and home labs, and it has quotas on users and organizations.
+- **Gold and Platinum:** paid plans intended for team and production use.
+- **Without a valid license:** from version 5.3, TheHive includes a 14-day trial and then falls back to read-only mode until a license is applied.
+- **Cortex** is fully open source and needs no license.
+
+Terms and limits change, so check the current [TheHive license plans](https://docs.strangebee.com/thehive/installation/licenses/about-licenses) and terms before deploying, and choose the plan that fits your use. Teams that need a fully open-source case management tool may want to evaluate alternatives such as DFIR-IRIS (check its license).
 
 ## Monitoring the SOC Itself
 
@@ -140,14 +155,16 @@ A suggested improvement is a periodic **canary alert** that should travel Wazuh 
 
 - Single-node deployment; no high availability
 - Add automated backups and tested restore procedures
+- Define an indexer retention policy from day one, so indices do not grow until the disk fills
+- Add the additional Entra ID log sources (service principal sign-ins, Graph activity logs)
 - Expand detection coverage and map rules to MITRE ATT&CK
-- Add more playbooks (phishing, malware, brute force, suspicious cloud sign-in)
+- Add more playbooks (malware, lateral movement, data exfiltration, privilege escalation)
 - Add automated tests for detection rules
 
-## Repository Roadmap
+## Repository Structure
 
 ```
-open-source-soc/
+opensource-soc-lab/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
@@ -169,7 +186,6 @@ open-source-soc/
     │   └── application.conf
     └── thehive/
         └── application.conf
-    
 ```
 
 ## Documentation
@@ -192,4 +208,3 @@ Tools used: [Wazuh](https://wazuh.com), [TheHive and Cortex](https://strangebee.
 ## License
 
 MIT (applies to the original documentation and templates in this repository only, not to third-party software or the projects credited above)
-

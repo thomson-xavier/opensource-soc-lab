@@ -46,6 +46,7 @@ flowchart TD
   - New MFA methods or changed authentication settings
   - New application consents or service principals
   - Role or group changes
+  - Service principal sign-ins and Microsoft Graph activity (mass mailbox or directory access) for the account's apps and tokens, if those logs are collected
   - File or mailbox access patterns
 - [ ] Check whether other users were targeted from the same IP
 
